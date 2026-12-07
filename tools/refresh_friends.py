@@ -19,6 +19,7 @@ script and the scheduled workflow are the equivalent of that fetch.
 
 from __future__ import annotations
 
+import hashlib
 import html
 import io
 import json
@@ -37,6 +38,9 @@ MANIFEST = FRIENDS_DIR / "manifest.json"
 
 ROW = re.compile(r'<a class="friend"[^>]*data-imvu-id="(\d+)"[^>]*>.*?</a>', re.DOTALL)
 PORTRAIT_SIZE = 160
+# An animated portrait is capped so one busy avatar cannot bloat the page.
+MAX_FRAMES = 40
+MIN_FRAME_MS = 40
 UA = "Mozilla/5.0 (compatible; choking-lotus-site-refresh/1.0)"
 TIMEOUT = 30
 
@@ -90,14 +94,60 @@ def save_manifest(manifest: dict) -> None:
     MANIFEST.write_text(json.dumps(manifest, indent=2, sort_keys=True) + "\n", encoding="utf-8")
 
 
-def write_portrait(user_id: str, url: str) -> int:
-    image = Image.open(io.BytesIO(get_bytes(url))).convert("RGB")
+def square(image: Image.Image, mode: str) -> Image.Image:
     # Square crop weighted slightly above centre keeps faces in frame.
-    image = ImageOps.fit(image, (PORTRAIT_SIZE, PORTRAIT_SIZE), method=Image.LANCZOS, centering=(0.5, 0.38))
+    return ImageOps.fit(image.convert(mode), (PORTRAIT_SIZE, PORTRAIT_SIZE), method=Image.LANCZOS, centering=(0.5, 0.38))
+
+
+def sample_frames(images: list[Image.Image], durations: list[int]) -> tuple[list[Image.Image], list[int]]:
+    """Keep at most MAX_FRAMES, folding the dropped frames' time into the kept ones."""
+    if len(images) <= MAX_FRAMES:
+        return images, durations
+    step = len(images) / MAX_FRAMES
+    kept: list[Image.Image] = []
+    kept_durations: list[int] = []
+    for slot in range(MAX_FRAMES):
+        start = int(slot * step)
+        end = len(images) if slot == MAX_FRAMES - 1 else int((slot + 1) * step)
+        kept.append(images[start])
+        kept_durations.append(sum(durations[start:end]))
+    return kept, kept_durations
+
+
+def write_portrait(user_id: str, payload: bytes) -> tuple[int, int]:
+    """Write the portrait as WebP and report its size and frame count.
+
+    Creators often use an animated GIF as their profile picture; saving every
+    frame keeps that animation instead of flattening it to the first still.
+    """
+    image = Image.open(io.BytesIO(payload))
     target = FRIENDS_DIR / f"{user_id}.webp"
     target.parent.mkdir(parents=True, exist_ok=True)
-    image.save(target, "WEBP", quality=84, method=6)
-    return target.stat().st_size
+
+    frames = getattr(image, "n_frames", 1)
+    if frames > 1:
+        images: list[Image.Image] = []
+        durations: list[int] = []
+        for index in range(frames):
+            image.seek(index)
+            images.append(square(image, "RGBA"))
+            durations.append(max(int(image.info.get("duration") or 0), MIN_FRAME_MS))
+        images, durations = sample_frames(images, durations)
+        images[0].save(
+            target,
+            "WEBP",
+            save_all=True,
+            append_images=images[1:],
+            duration=durations,
+            loop=int(image.info.get("loop") or 0),
+            quality=84,
+            method=6,
+            allow_mixed=True,
+        )
+        return target.stat().st_size, len(images)
+
+    square(image, "RGB").save(target, "WEBP", quality=84, method=6)
+    return target.stat().st_size, 1
 
 
 def rewrite_row(row: str, info: dict) -> str:
@@ -134,18 +184,23 @@ def main() -> int:
     for user_id in ids:
         try:
             info = look_up(user_id)
+            payload = get_bytes(info["thumbnail"])
             target = FRIENDS_DIR / f"{user_id}.webp"
             recorded = manifest.get(user_id, {})
-            if target.exists() and recorded.get("thumbnail") == info["thumbnail"]:
+            # Compare the bytes rather than the URL: a creator can replace the
+            # picture behind an unchanged filename without changing the link.
+            digest = hashlib.sha256(payload).hexdigest()
+            if target.exists() and recorded.get("source_sha256") == digest:
                 size = target.stat().st_size
                 note = "unchanged"
             else:
-                size = write_portrait(user_id, info["thumbnail"])
-                note = "updated"
+                size, frames = write_portrait(user_id, payload)
+                note = "updated" if frames == 1 else f"updated, {frames} frames"
             manifest[user_id] = {
                 "thumbnail": info["thumbnail"],
                 "username": info["username"],
                 "creator_id": info["creator_id"],
+                "source_sha256": digest,
             }
         except Exception as error:  # noqa: BLE001 - report and keep the shipped row
             failures.append(f"{user_id}: {error}")
