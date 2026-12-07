@@ -205,9 +205,23 @@
     }
   };
 
+  // The parallax offsets are written on the backdrop itself, not on :root: a
+  // custom property on the root invalidates style for the whole document every
+  // frame, which makes the filtered orbit cards re-rasterise while they move.
+  const bgLayer = $('.site-bg');
+  let bgX = '';
+  let bgY = '';
   const renderAmbience = () => {
-    document.documentElement.style.setProperty('--bg-x', `${targetX * -10}px`);
-    document.documentElement.style.setProperty('--bg-y', `${targetY * -8}px`);
+    if (bgLayer) {
+      const x = `${Math.round(targetX * -10)}px`;
+      const y = `${Math.round(targetY * -8)}px`;
+      if (x !== bgX || y !== bgY) {
+        bgX = x;
+        bgY = y;
+        bgLayer.style.setProperty('--bg-x', x);
+        bgLayer.style.setProperty('--bg-y', y);
+      }
+    }
     if (cursor && cursorVisible) {
       px += (targetX * window.innerWidth * 0.5 + window.innerWidth * 0.5 - px) * 0.18;
       py += (targetY * window.innerHeight * 0.5 + window.innerHeight * 0.5 - py) * 0.18;

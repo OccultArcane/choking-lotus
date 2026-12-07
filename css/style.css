@@ -30,14 +30,15 @@
     transform: scale(1.22) translate3d(calc(var(--bg-x, 0px) + 8px), calc(var(--bg-y, 0px) + 6px), 0);
   }
 }
+/* Blink by opacity only: animating box-shadow repaints the dot on every frame,
+   which drags the whole card layer back through rasterisation while the orbit
+   turns. The glow stays put and simply fades with the dot. */
 @keyframes dot-flash {
   0%, 100% {
     opacity: 1;
-    box-shadow: rgba(118, 0, 188, 0.9) 0px 0px 8px;
   }
   50% {
     opacity: 0.2;
-    box-shadow: rgba(118, 0, 188, 0.25) 0px 0px 2px;
   }
 }
 @keyframes spin {
@@ -146,11 +147,9 @@
 @keyframes note-dot-flash {
   0%, 100% {
     opacity: 0.72;
-    box-shadow: rgba(118, 0, 188, 0.4) 0px 0px 8px;
   }
   50% {
     opacity: 0.26;
-    box-shadow: rgba(118, 0, 188, 0.12) 0px 0px 2px;
   }
 }
 :root {
@@ -419,8 +418,11 @@ h1, h2, h3, p {
   background: transparent;
   animation: 300s linear 0s infinite normal none running unspin;
   transform-origin: 50% 50%;
-  filter: drop-shadow(rgba(0, 0, 0, 0.8) 0px 24px 38px);
-  transition: filter 0.5s var(--ease), opacity 0.5s var(--ease), scale 0.55s var(--ease);
+  /* A box-shadow instead of a drop-shadow filter: the cards counter-rotate
+     every frame, and a filtered layer is re-rasterised each time, which makes
+     the 1px frame and the label shimmer. */
+  box-shadow: rgba(0, 0, 0, 0.8) 0px 24px 38px;
+  transition: filter 0.5s var(--ease), box-shadow 0.5s var(--ease), opacity 0.5s var(--ease), scale 0.55s var(--ease);
   scale: 1;
   will-change: transform;
 }
@@ -503,6 +505,7 @@ h1, h2, h3, p {
   background: rgb(166, 60, 232);
   box-shadow: rgb(118, 0, 188) 0px 0px 9px, rgba(118, 0, 188, 0.55) 0px 0px 20px;
   animation: 2.2s ease-in-out 0s infinite normal none running dot-flash;
+  will-change: opacity;
 }
 .orbit-card__plate {
   position: relative;
@@ -583,12 +586,14 @@ h1, h2, h3, p {
 }
 .orbit:hover .orbit-card:not(:hover):not(:focus-visible) {
   opacity: 0.34;
-  filter: grayscale(0.5) brightness(0.55) drop-shadow(rgba(0, 0, 0, 0.6) 0px 10px 20px);
+  filter: grayscale(0.5) brightness(0.55);
+  box-shadow: rgba(0, 0, 0, 0.6) 0px 10px 20px;
 }
 .orbit-card:hover, .orbit-card:focus-visible {
   scale: 1.14;
   z-index: 10;
-  filter: brightness(1.08) drop-shadow(rgba(0, 0, 0, 0.82) 0px 26px 46px) drop-shadow(rgba(210, 228, 238, 0.1) 0px 0px 18px);
+  filter: brightness(1.08);
+  box-shadow: rgba(0, 0, 0, 0.82) 0px 26px 46px, rgba(210, 228, 238, 0.1) 0px 0px 18px;
 }
 .orbit-card:hover .orbit-card__liquid, .orbit-card:focus-visible .orbit-card__liquid {
   transform: scale(1.16);
