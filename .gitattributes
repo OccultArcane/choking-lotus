@@ -1,0 +1,15 @@
+# Normalise text to LF in the repository and in every checkout, including
+# Windows clones where core.autocrlf=true would otherwise convert text to CRLF
+# in the working tree. Without this, a local file differs byte-for-byte from
+# the same file as built and served by GitHub Pages even though the content is
+# identical.
+* text=auto eol=lf
+
+# Images are binary: never apply eol conversion, diff them as text or attempt
+# a three-way merge.
+*.jpg  binary
+*.jpeg binary
+*.png  binary
+*.webp binary
+*.gif  binary
+*.ico  binary
