@@ -91,7 +91,11 @@ def load_manifest() -> dict:
 
 def save_manifest(manifest: dict) -> None:
     MANIFEST.parent.mkdir(parents=True, exist_ok=True)
-    MANIFEST.write_text(json.dumps(manifest, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    # newline="\n" keeps the file LF on Windows, matching the checkout rules in
+    # .gitattributes instead of writing CRLF where the deployed copy has LF.
+    MANIFEST.write_text(
+        json.dumps(manifest, indent=2, sort_keys=True) + "\n", encoding="utf-8", newline="\n"
+    )
 
 
 def square(image: Image.Image, mode: str) -> Image.Image:
@@ -215,7 +219,7 @@ def main() -> int:
             markup,
         )
         if updated != markup:
-            INDEX.write_text(updated, encoding="utf-8")
+            INDEX.write_text(updated, encoding="utf-8", newline="\n")
     save_manifest(manifest)
 
     if failures:
