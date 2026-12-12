@@ -8,8 +8,9 @@ page embeds lags behind it, so the store page is the source of truth.
     python tools/fetch_products.py          # refresh the newest 8
     python tools/fetch_products.py --count 6
 
-Writes `js/products.js` and `assets/products/NN-<id>.jpg`, and deletes any
-thumbnail no longer in the list. Standard library only.
+Writes `js/products.js` and `assets/products/NN-<id>.jpg` (or `.png`, when the
+store serves a PNG thumbnail), and deletes any thumbnail no longer in the list.
+Standard library only.
 """
 
 from __future__ import annotations
@@ -70,13 +71,24 @@ def parse(page: str, count: int) -> list[dict]:
     return products
 
 
+# IMVU serves most thumbnails as JPEG and some newer ones as PNG. Keep the bytes
+# as they are and give the file the matching suffix, so the page serves the file
+# with the right content type.
+IMAGE_TYPES = ((b"\xff\xd8", ".jpg"), (b"\x89PNG\r\n\x1a\n", ".png"))
+
+
+def image_suffix(data: bytes, source: str) -> str:
+    for magic, suffix in IMAGE_TYPES:
+        if data.startswith(magic):
+            return suffix
+    raise SystemExit(f"not a JPEG or PNG: {source}")
+
+
 def download(products: list[dict]) -> list[dict]:
     THUMB_DIR.mkdir(parents=True, exist_ok=True)
     for index, product in enumerate(products, start=1):
-        path = THUMB_DIR / f"{index:02d}-{product['id']}.jpg"
         data = fetch(product["img"])
-        if data[:2] != b"\xff\xd8":
-            raise SystemExit(f"not a JPEG: {product['img']}")
+        path = THUMB_DIR / f"{index:02d}-{product['id']}{image_suffix(data, product['img'])}"
         if path.exists() and path.read_bytes() == data:
             print(f"  kept    {path.name}")
         else:
@@ -85,8 +97,8 @@ def download(products: list[dict]) -> list[dict]:
         product["img"] = path.relative_to(ROOT).as_posix()
 
     keep = {Path(product["img"]).name for product in products}
-    for stale in sorted(THUMB_DIR.glob("*.jpg")):
-        if stale.name not in keep:
+    for stale in sorted(THUMB_DIR.iterdir()):
+        if stale.suffix.lower() in (".jpg", ".jpeg", ".png") and stale.name not in keep:
             stale.unlink()
             print(f"  removed {stale.name}")
     return products
