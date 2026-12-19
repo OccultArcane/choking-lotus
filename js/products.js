@@ -10,6 +10,6 @@ window.CHOKING_LOTUS_PRODUCTS = [
   { id: "76799053", name: "holly nose ring", img: "assets/products/04-76799053.png", url: "https://www.imvu.com/shop/product.php?products_id=76799053", price: 666 },
   { id: "76798635", name: "snowflake nose ring", img: "assets/products/05-76798635.png", url: "https://www.imvu.com/shop/product.php?products_id=76798635", price: 666 },
   { id: "76797611", name: "matchy webmas kitty", img: "assets/products/06-76797611.png", url: "https://www.imvu.com/shop/product.php?products_id=76797611", price: 666 },
-  { id: "76793621", name: "ᴄʟ pearl dimpleseptum", img: "assets/products/07-76793621.jpg", url: "https://www.imvu.com/shop/product.php?products_id=76793621", price: 666 },
-  { id: "76793515", name: "silver dimples n septum", img: "assets/products/08-76793515.jpg", url: "https://www.imvu.com/shop/product.php?products_id=76793515", price: 666 }
+  { id: "76793621", name: "ᴄʟ prl dimple+septum", img: "assets/products/07-76793621.jpg", url: "https://www.imvu.com/shop/product.php?products_id=76793621", price: 666 },
+  { id: "76793515", name: "ᴄʟ slvr dimple+septum", img: "assets/products/08-76793515.jpg", url: "https://www.imvu.com/shop/product.php?products_id=76793515", price: 666 }
 ];
